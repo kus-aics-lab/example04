@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gradient Descent Explorer</title>
+  <style>
+    :root {
+      --bg: #f7f1e6;
+      --panel: rgba(255, 251, 245, 0.92);
+      --ink: #1f2a30;
+      --muted: #5f6a6f;
+      --accent: #c1532f;
+      --accent-soft: #f1c6a6;
+      --line: #d8cfc3;
+      --deep: #284b63;
+      --good: #2e6f40;
+      --shadow: 0 16px 40px rgba(64, 44, 20, 0.12);
+      --radius: 20px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Noto Sans KR", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(193, 83, 47, 0.18), transparent 28%),
+        radial-gradient(circle at bottom right, rgba(40, 75, 99, 0.16), transparent 35%),
+        linear-gradient(135deg, #f7f1e6 0%, #efe6d7 100%);
+      min-height: 100vh;
+    }
+
+    .page {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .hero {
+      margin-bottom: 18px;
+      padding: 28px;
+      border: 1px solid rgba(255, 255, 255, 0.6);
+      border-radius: 28px;
+      background: linear-gradient(135deg, rgba(255, 250, 243, 0.94), rgba(247, 238, 225, 0.88));
+      box-shadow: var(--shadow);
+    }
+
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(2rem, 4vw, 3.5rem);
+      line-height: 1.02;
+      letter-spacing: -0.03em;
+    }
+
+    .hero p {
+      margin: 0;
+      max-width: 900px;
+      color: var(--muted);
+      line-height: 1.6;
+      font-size: 1.05rem;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel,
+    .viz-card {
+      background: var(--panel);
+      border: 1px solid rgba(255, 255, 255, 0.75);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+    }
+
+    .panel {
+      padding: 20px;
+      position: sticky;
+      top: 20px;
+    }
+
+    .section + .section {
+      margin-top: 20px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+    }
+
+    .section h2 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+      letter-spacing: 0.02em;
+    }
+
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 0.95rem;
+      color: var(--muted);
+    }
+
+    input,
+    select,
+    button {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid #ccbfae;
+      font-size: 0.98rem;
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.9);
+    }
+
+    input[type="range"] {
+      padding: 0;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 0.15s ease, background 0.15s ease;
+      background: linear-gradient(135deg, #f5dfcc, #efd2b7);
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    .button-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .button-row + .button-row {
+      margin-top: 8px;
+    }
+
+    .button-accent {
+      background: linear-gradient(135deg, #d96639, #bb4d2f);
+      color: #fffaf6;
+      border-color: #ae4a28;
+    }
+
+    .tiny-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .formula {
+      padding: 14px;
+      border-radius: 16px;
+      background: rgba(255, 247, 237, 0.9);
+      border: 1px solid #eadcc9;
+      font-family: "Cascadia Code", "Consolas", monospace;
+      line-height: 1.55;
+      white-space: pre-wrap;
+    }
+
+    .status-box {
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .status-item {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.7);
+      border: 1px solid #e2d5c3;
+      font-size: 0.95rem;
+    }
+
+    .viz-stack {
+      display: grid;
+      gap: 18px;
+    }
+
+    .viz-card {
+      padding: 18px;
+    }
+
+    .viz-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: end;
+      margin-bottom: 12px;
+    }
+
+    .viz-header h2 {
+      margin: 0;
+      font-size: 1.08rem;
+    }
+
+    .viz-header p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    canvas {
+      width: 100%;
+      display: block;
+      border-radius: 16px;
+      background: #fffdfa;
+      border: 1px solid #ddd0be;
+    }
+
+    .equation {
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(40, 75, 99, 0.08), rgba(193, 83, 47, 0.07));
+      border: 1px solid rgba(40, 75, 99, 0.12);
+      line-height: 1.6;
+    }
+
+    .equation strong {
+      color: var(--deep);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+
+    .history {
+      max-height: 270px;
+      overflow: auto;
+      border-radius: 16px;
+      border: 1px solid #e2d6c6;
+      background: rgba(255, 255, 255, 0.72);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+
+    th,
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #eadfce;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    th:first-child,
+    td:first-child {
+      text-align: center;
+    }
+
+    .note {
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 1080px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .panel {
+        position: static;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <section class="hero">
+      <h1>Gradient Descent Explorer</h1>
+      <p>
+        이변수 함수 위에서 시작점을 고르고, gradient 벡터를 확인하고,
+        학습률에 따라 점이 어떻게 최소점으로 이동하는지 단계별로 볼 수 있도록 만든 실습용 예제입니다.
+      </p>
+    </section>
+
+    <div class="layout">
+      <aside class="panel">
+        <div class="section">
+          <h2>1. 함수 선택</h2>
+          <div class="field">
+            <label for="functionSelect">예제 함수</label>
+            <select id="functionSelect"></select>
+          </div>
+          <div class="formula" id="formulaBox"></div>
+        </div>
+
+        <div class="section">
+          <h2>2. 시작점과 학습률</h2>
+          <div class="tiny-grid">
+            <div class="field">
+              <label for="startX">시작점 x</label>
+              <input id="startX" type="number" step="0.1" value="2.4" />
+            </div>
+            <div class="field">
+              <label for="startY">시작점 y</label>
+              <input id="startY" type="number" step="0.1" value="-2.0" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="learningRate">학습률 α = <span id="learningRateValue">0.10</span></label>
+            <input id="learningRate" type="range" min="0.01" max="0.5" step="0.01" value="0.10" />
+          </div>
+          <div class="field">
+            <label for="iterationCount">자동 실행 반복 수</label>
+            <input id="iterationCount" type="number" min="1" max="200" step="1" value="25" />
+          </div>
+          <div class="button-row">
+            <button id="applyPoint">시작점 적용</button>
+            <button id="stepButton">1 step</button>
+            <button id="resetButton">리셋</button>
+          </div>
+          <div class="button-row">
+            <button id="randomButton">랜덤 시작점</button>
+            <button class="button-accent" id="playButton">자동 실행</button>
+            <button id="stopButton">정지</button>
+          </div>
+          <p class="note">등고선 그래프를 직접 클릭해도 시작점을 바꿀 수 있습니다.</p>
+        </div>
+
+        <div class="section">
+          <h2>3. Gradient 계산</h2>
+          <div class="status-box">
+            <div class="status-item" id="currentPointText"></div>
+            <div class="status-item" id="currentValueText"></div>
+            <div class="status-item" id="gradientText"></div>
+            <div class="status-item" id="updateText"></div>
+          </div>
+        <div class="tiny-grid" style="margin-top: 12px;">
+          <div class="field">
+            <label for="gxInput">∂f/∂x 값</label>
+            <input id="gxInput" type="number" step="0.001" />
+            </div>
+            <div class="field">
+            <label for="gyInput">∂f/∂y 값</label>
+            <input id="gyInput" type="number" step="0.001" />
+          </div>
+        </div>
+        <div class="button-row" style="margin-top: 6px;">
+          <button id="fillGradientButton">정답 채우기</button>
+          <button id="checkGradientButton">입력값 확인</button>
+          <button id="useEnteredPointButton">입력 시작점 반영</button>
+        </div>
+        <div class="status-item" id="gradientCheckText" style="margin-top: 10px;">
+          직접 계산한 gradient 값을 입력하고 확인해 보세요.
+        </div>
+        <p class="note">
+            위 입력칸은 시작점의 gradient 연습용입니다. 직접 계산해서 넣은 뒤 확인하거나,
+            자동 채우기로 정답을 바로 볼 수 있습니다.
+          </p>
+        </div>
+      </aside>
+
+      <main class="viz-stack">
+        <section class="viz-card">
+          <div class="viz-header">
+            <div>
+              <h2>등고선 그래프와 Descent 경로</h2>
+              <p>시작점, gradient 화살표, 그리고 반복에 따른 이동 경로를 한 화면에서 확인합니다.</p>
+            </div>
+            <div class="note">클릭으로 시작점 선택</div>
+          </div>
+          <canvas id="contourCanvas" width="920" height="520"></canvas>
+          <div class="legend">
+            <span><i class="dot" style="background:#c1532f;"></i> 현재 점</span>
+            <span><i class="dot" style="background:#284b63;"></i> 경로</span>
+            <span><i class="dot" style="background:#2e6f40;"></i> 음의 gradient 방향</span>
+          </div>
+          <div class="equation" id="stepEquation"></div>
+        </section>
+
+        <section class="viz-card">
+          <div class="viz-header">
+            <div>
+              <h2>표면 느낌 보기</h2>
+              <p>같은 함수를 간단한 3D 투영으로 보여주어, 왜 낮은 쪽으로 이동하는지 직관을 돕습니다.</p>
+            </div>
+          </div>
+          <canvas id="surfaceCanvas" width="920" height="420"></canvas>
+        </section>
+
+        <section class="viz-card">
+          <div class="viz-header">
+            <div>
+              <h2>반복 기록</h2>
+              <p>각 step에서 좌표, 함수값, gradient 크기가 어떻게 변하는지 확인합니다.</p>
+            </div>
+          </div>
+          <div class="history">
+            <table>
+              <thead>
+                <tr>
+                  <th>k</th>
+                  <th>x</th>
+                  <th>y</th>
+                  <th>f(x,y)</th>
+                  <th>|∇f|</th>
+                </tr>
+              </thead>
+              <tbody id="historyBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const functions = [
+      {
+        id: "quadratic",
+        name: "원형 Bowl: f(x, y) = x^2 + y^2",
+        domain: { xMin: -4, xMax: 4, yMin: -4, yMax: 4 },
+        f: (x, y) => x * x + y * y,
+        grad: (x, y) => ({ gx: 2 * x, gy: 2 * y }),
+        formula:
+`f(x, y) = x^2 + y^2
+∇f(x, y) = (2x, 2y)
+최소점: (0, 0)`,
+      },
+      {
+        id: "ellipse",
+        name: "기울어진 타원 Bowl: f(x, y) = 0.6x^2 + 1.8y^2 + 0.5xy - 2x + y",
+        domain: { xMin: -4, xMax: 5, yMin: -4, yMax: 4 },
+        f: (x, y) => 0.6 * x * x + 1.8 * y * y + 0.5 * x * y - 2 * x + y,
+        grad: (x, y) => ({ gx: 1.2 * x + 0.5 * y - 2, gy: 3.6 * y + 0.5 * x + 1 }),
+        formula:
+`f(x, y) = 0.6x^2 + 1.8y^2 + 0.5xy - 2x + y
+∇f(x, y) = (1.2x + 0.5y - 2, 3.6y + 0.5x + 1)
+최소점은 한 점이며 타원형 등고선을 가집니다.`,
+      },
+      {
+        id: "himmelblau",
+        name: "Himmelblau 함수: 여러 최소점을 가진 예제",
+        domain: { xMin: -5, xMax: 5, yMin: -5, yMax: 5 },
+        f: (x, y) => (x * x + y - 11) ** 2 + (x + y * y - 7) ** 2,
+        grad: (x, y) => ({
+          gx: 4 * x * (x * x + y - 11) + 2 * (x + y * y - 7),
+          gy: 2 * (x * x + y - 11) + 4 * y * (x + y * y - 7),
+        }),
+        formula:
+`f(x, y) = (x^2 + y - 11)^2 + (x + y^2 - 7)^2
+∇f(x, y) = (4x(x^2 + y - 11) + 2(x + y^2 - 7),
+            2(x^2 + y - 11) + 4y(x + y^2 - 7))
+여러 개의 지역 최소점이 존재합니다.`,
+      },
+    ];
+
+    const contourCanvas = document.getElementById("contourCanvas");
+    const contourCtx = contourCanvas.getContext("2d");
+    const surfaceCanvas = document.getElementById("surfaceCanvas");
+    const surfaceCtx = surfaceCanvas.getContext("2d");
+
+    const functionSelect = document.getElementById("functionSelect");
+    const formulaBox = document.getElementById("formulaBox");
+    const startXInput = document.getElementById("startX");
+    const startYInput = document.getElementById("startY");
+    const learningRateInput = document.getElementById("learningRate");
+    const learningRateValue = document.getElementById("learningRateValue");
+    const iterationCountInput = document.getElementById("iterationCount");
+    const applyPointButton = document.getElementById("applyPoint");
+    const stepButton = document.getElementById("stepButton");
+    const resetButton = document.getElementById("resetButton");
+    const randomButton = document.getElementById("randomButton");
+    const playButton = document.getElementById("playButton");
+    const stopButton = document.getElementById("stopButton");
+    const currentPointText = document.getElementById("currentPointText");
+    const currentValueText = document.getElementById("currentValueText");
+    const gradientText = document.getElementById("gradientText");
+    const updateText = document.getElementById("updateText");
+    const gxInput = document.getElementById("gxInput");
+    const gyInput = document.getElementById("gyInput");
+    const fillGradientButton = document.getElementById("fillGradientButton");
+    const checkGradientButton = document.getElementById("checkGradientButton");
+    const useEnteredPointButton = document.getElementById("useEnteredPointButton");
+    const gradientCheckText = document.getElementById("gradientCheckText");
+    const stepEquation = document.getElementById("stepEquation");
+    const historyBody = document.getElementById("historyBody");
+
+    let selectedFunction = functions[0];
+    let state = {
+      current: { x: 2.4, y: -2.0 },
+      history: [],
+      playing: false,
+      animationHandle: null,
+    };
+
+    function formatNumber(value, digits = 4) {
+      return Number(value).toFixed(digits);
+    }
+
+    function clampToDomain(point) {
+      const { xMin, xMax, yMin, yMax } = selectedFunction.domain;
+      return {
+        x: Math.min(xMax, Math.max(xMin, point.x)),
+        y: Math.min(yMax, Math.max(yMin, point.y)),
+      };
+    }
+
+    function worldToCanvas(x, y, canvas) {
+      const { xMin, xMax, yMin, yMax } = selectedFunction.domain;
+      const px = ((x - xMin) / (xMax - xMin)) * canvas.width;
+      const py = canvas.height - ((y - yMin) / (yMax - yMin)) * canvas.height;
+      return { x: px, y: py };
+    }
+
+    function canvasToWorld(px, py, canvas) {
+      const { xMin, xMax, yMin, yMax } = selectedFunction.domain;
+      const x = xMin + (px / canvas.width) * (xMax - xMin);
+      const y = yMin + ((canvas.height - py) / canvas.height) * (yMax - yMin);
+      return { x, y };
+    }
+
+    function computeStep(point) {
+      const alpha = Number(learningRateInput.value);
+      const { gx, gy } = selectedFunction.grad(point.x, point.y);
+      const next = {
+        x: point.x - alpha * gx,
+        y: point.y - alpha * gy,
+      };
+      const nextClamped = clampToDomain(next);
+      return {
+        gx,
+        gy,
+        gradNorm: Math.hypot(gx, gy),
+        next: nextClamped,
+        value: selectedFunction.f(point.x, point.y),
+      };
+    }
+
+    function resetHistory() {
+      state.history = [];
+      pushHistory(state.current);
+    }
+
+    function pushHistory(point) {
+      const { gx, gy } = selectedFunction.grad(point.x, point.y);
+      state.history.push({
+        x: point.x,
+        y: point.y,
+        value: selectedFunction.f(point.x, point.y),
+        gradNorm: Math.hypot(gx, gy),
+      });
+      renderHistory();
+    }
+
+    function renderHistory() {
+      historyBody.innerHTML = "";
+      state.history.forEach((item, index) => {
+        const row = document.createElement("tr");
+        row.innerHTML = `
+          <td>${index}</td>
+          <td>${formatNumber(item.x, 3)}</td>
+          <td>${formatNumber(item.y, 3)}</td>
+          <td>${formatNumber(item.value, 4)}</td>
+          <td>${formatNumber(item.gradNorm, 4)}</td>
+        `;
+        historyBody.appendChild(row);
+      });
+    }
+
+    function drawAxes(ctx, canvas) {
+      const origin = worldToCanvas(0, 0, canvas);
+      ctx.save();
+      ctx.strokeStyle = "rgba(31, 42, 48, 0.28)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, origin.y);
+      ctx.lineTo(canvas.width, origin.y);
+      ctx.moveTo(origin.x, 0);
+      ctx.lineTo(origin.x, canvas.height);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function sampleFunctionValues(cols, rows) {
+      const { xMin, xMax, yMin, yMax } = selectedFunction.domain;
+      const values = [];
+      let min = Infinity;
+      let max = -Infinity;
+
+      for (let row = 0; row < rows; row += 1) {
+        for (let col = 0; col < cols; col += 1) {
+          const x = xMin + (col / (cols - 1)) * (xMax - xMin);
+          const y = yMin + (row / (rows - 1)) * (yMax - yMin);
+          const value = selectedFunction.f(x, y);
+          values.push(value);
+          min = Math.min(min, value);
+          max = Math.max(max, value);
+        }
+      }
+
+      return { values, min, max };
+    }
+
+    function colorForLevel(t) {
+      const hue = 215 - t * 165;
+      const sat = 50 + t * 22;
+      const light = 88 - t * 43;
+      return `hsl(${hue}, ${sat}%, ${light}%)`;
+    }
+
+    function drawContour() {
+      const canvas = contourCanvas;
+      const ctx = contourCtx;
+      const cols = 140;
+      const rows = 90;
+      const { values, min, max } = sampleFunctionValues(cols, rows);
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let row = 0; row < rows - 1; row += 1) {
+        for (let col = 0; col < cols - 1; col += 1) {
+          const idx = row * cols + col;
+          const value = values[idx];
+          const t = (value - min) / Math.max(max - min, 1e-9);
+          ctx.fillStyle = colorForLevel(t);
+          const x = (col / cols) * canvas.width;
+          const y = (row / rows) * canvas.height;
+          const w = canvas.width / cols + 1;
+          const h = canvas.height / rows + 1;
+          ctx.fillRect(x, y, w, h);
+        }
+      }
+
+      drawAxes(ctx, canvas);
+
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "#284b63";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      state.history.forEach((point, index) => {
+        const p = worldToCanvas(point.x, point.y, canvas);
+        if (index === 0) {
+          ctx.moveTo(p.x, p.y);
+        } else {
+          ctx.lineTo(p.x, p.y);
+        }
+      });
+      ctx.stroke();
+
+      state.history.forEach((point, index) => {
+        const p = worldToCanvas(point.x, point.y, canvas);
+        ctx.fillStyle = index === 0 ? "#efb36d" : "#284b63";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, index === 0 ? 5 : 3.6, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+
+      const step = computeStep(state.current);
+      const currentCanvas = worldToCanvas(state.current.x, state.current.y, canvas);
+      const scale = 0.35;
+      const gradientEndWorld = {
+        x: state.current.x - step.gx * scale,
+        y: state.current.y - step.gy * scale,
+      };
+      const gradientEnd = worldToCanvas(gradientEndWorld.x, gradientEndWorld.y, canvas);
+
+      drawArrow(ctx, currentCanvas, gradientEnd, "#2e6f40", 4);
+
+      ctx.save();
+      ctx.fillStyle = "#c1532f";
+      ctx.strokeStyle = "#fffaf6";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(currentCanvas.x, currentCanvas.y, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawArrow(ctx, from, to, color, width) {
+      const angle = Math.atan2(to.y - from.y, to.x - from.x);
+      const head = 12;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(to.x, to.y);
+      ctx.lineTo(to.x - head * Math.cos(angle - Math.PI / 6), to.y - head * Math.sin(angle - Math.PI / 6));
+      ctx.lineTo(to.x - head * Math.cos(angle + Math.PI / 6), to.y - head * Math.sin(angle + Math.PI / 6));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function project3D(x, y, z) {
+      const centerX = surfaceCanvas.width * 0.5;
+      const centerY = surfaceCanvas.height * 0.62;
+      const scaleX = 46;
+      const scaleY = 24;
+      const scaleZ = 6;
+      return {
+        x: centerX + (x - y) * scaleX,
+        y: centerY - (x + y) * scaleY - z * scaleZ,
+      };
+    }
+
+    function drawSurface() {
+      const canvas = surfaceCanvas;
+      const ctx = surfaceCtx;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const { xMin, xMax, yMin, yMax } = selectedFunction.domain;
+      const grid = 22;
+      const samples = [];
+      let min = Infinity;
+      let max = -Infinity;
+
+      for (let i = 0; i <= grid; i += 1) {
+        for (let j = 0; j <= grid; j += 1) {
+          const x = xMin + (i / grid) * (xMax - xMin);
+          const y = yMin + (j / grid) * (yMax - yMin);
+          const z = selectedFunction.f(x, y);
+          samples.push({ x, y, z });
+          min = Math.min(min, z);
+          max = Math.max(max, z);
+        }
+      }
+
+      function normZ(z) {
+        return ((z - min) / Math.max(max - min, 1e-9)) * 8;
+      }
+
+      ctx.save();
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i <= grid; i += 1) {
+        ctx.beginPath();
+        for (let j = 0; j <= grid; j += 1) {
+          const x = xMin + (i / grid) * (xMax - xMin);
+          const y = yMin + (j / grid) * (yMax - yMin);
+          const z = normZ(selectedFunction.f(x, y));
+          const p = project3D(x, y, z);
+          if (j === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        }
+        ctx.strokeStyle = "rgba(40, 75, 99, 0.34)";
+        ctx.stroke();
+      }
+
+      for (let j = 0; j <= grid; j += 1) {
+        ctx.beginPath();
+        for (let i = 0; i <= grid; i += 1) {
+          const x = xMin + (i / grid) * (xMax - xMin);
+          const y = yMin + (j / grid) * (yMax - yMin);
+          const z = normZ(selectedFunction.f(x, y));
+          const p = project3D(x, y, z);
+          if (i === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        }
+        ctx.strokeStyle = "rgba(193, 83, 47, 0.22)";
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.strokeStyle = "#284b63";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      state.history.forEach((point, index) => {
+        const z = normZ(selectedFunction.f(point.x, point.y));
+        const p = project3D(point.x, point.y, z);
+        if (index === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.stroke();
+
+      state.history.forEach((point, index) => {
+        const z = normZ(selectedFunction.f(point.x, point.y));
+        const p = project3D(point.x, point.y, z);
+        ctx.fillStyle = index === state.history.length - 1 ? "#c1532f" : "#284b63";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, index === state.history.length - 1 ? 6 : 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    function updateTextPanels() {
+      const step = computeStep(state.current);
+      const alpha = Number(learningRateInput.value);
+      learningRateValue.textContent = formatNumber(alpha, 2);
+      formulaBox.textContent = selectedFunction.formula;
+      currentPointText.textContent = `현재 점: (${formatNumber(state.current.x, 4)}, ${formatNumber(state.current.y, 4)})`;
+      currentValueText.textContent = `함수값: f(x, y) = ${formatNumber(step.value, 6)}`;
+      gradientText.textContent = `∇f(x, y) = (${formatNumber(step.gx, 6)}, ${formatNumber(step.gy, 6)})  |∇f| = ${formatNumber(step.gradNorm, 6)}`;
+      updateText.textContent = `x_new = x - α∇f = (${formatNumber(step.next.x, 4)}, ${formatNumber(step.next.y, 4)})`;
+      stepEquation.innerHTML = `
+        <strong>현재 step 계산</strong><br>
+        x<sub>k+1</sub> = x<sub>k</sub> - α∇f(x<sub>k</sub>)<br>
+        = (${formatNumber(state.current.x, 4)}, ${formatNumber(state.current.y, 4)})
+        - ${formatNumber(alpha, 2)} · (${formatNumber(step.gx, 4)}, ${formatNumber(step.gy, 4)})<br>
+        = (${formatNumber(step.next.x, 4)}, ${formatNumber(step.next.y, 4)})
+      `;
+    }
+
+    function renderAll() {
+      updateTextPanels();
+      drawContour();
+      drawSurface();
+    }
+
+    function setCurrentPoint(point) {
+      state.current = clampToDomain(point);
+      startXInput.value = formatNumber(state.current.x, 3);
+      startYInput.value = formatNumber(state.current.y, 3);
+      resetHistory();
+      renderAll();
+    }
+
+    function doOneStep() {
+      const step = computeStep(state.current);
+      if (step.gradNorm < 1e-6) {
+        stopPlayback();
+        return;
+      }
+      state.current = step.next;
+      pushHistory(state.current);
+      renderAll();
+    }
+
+    function playSteps() {
+      stopPlayback();
+      state.playing = true;
+      let remaining = Number(iterationCountInput.value);
+
+      function tick() {
+        if (!state.playing || remaining <= 0) {
+          stopPlayback();
+          return;
+        }
+        doOneStep();
+        remaining -= 1;
+        if (computeStep(state.current).gradNorm < 1e-4) {
+          stopPlayback();
+          return;
+        }
+        state.animationHandle = window.setTimeout(tick, 280);
+      }
+
+      tick();
+    }
+
+    function stopPlayback() {
+      state.playing = false;
+      if (state.animationHandle) {
+        window.clearTimeout(state.animationHandle);
+        state.animationHandle = null;
+      }
+    }
+
+    function randomPoint() {
+      const { xMin, xMax, yMin, yMax } = selectedFunction.domain;
+      return {
+        x: xMin + Math.random() * (xMax - xMin),
+        y: yMin + Math.random() * (yMax - yMin),
+      };
+    }
+
+    function populateFunctions() {
+      functions.forEach((fn) => {
+        const option = document.createElement("option");
+        option.value = fn.id;
+        option.textContent = fn.name;
+        functionSelect.appendChild(option);
+      });
+    }
+
+    function selectFunctionById(id) {
+      selectedFunction = functions.find((item) => item.id === id) || functions[0];
+      const center = {
+        x: (selectedFunction.domain.xMin + selectedFunction.domain.xMax) / 2,
+        y: (selectedFunction.domain.yMin + selectedFunction.domain.yMax) / 2,
+      };
+      setCurrentPoint(center);
+    }
+
+    function bindEvents() {
+      functionSelect.addEventListener("change", (event) => {
+        stopPlayback();
+        selectFunctionById(event.target.value);
+      });
+
+      learningRateInput.addEventListener("input", renderAll);
+
+      applyPointButton.addEventListener("click", () => {
+        stopPlayback();
+        setCurrentPoint({
+          x: Number(startXInput.value),
+          y: Number(startYInput.value),
+        });
+      });
+
+      resetButton.addEventListener("click", () => {
+        stopPlayback();
+        setCurrentPoint({
+          x: Number(startXInput.value),
+          y: Number(startYInput.value),
+        });
+      });
+
+      stepButton.addEventListener("click", () => {
+        stopPlayback();
+        doOneStep();
+      });
+
+      playButton.addEventListener("click", playSteps);
+      stopButton.addEventListener("click", stopPlayback);
+
+      randomButton.addEventListener("click", () => {
+        stopPlayback();
+        setCurrentPoint(randomPoint());
+      });
+
+      fillGradientButton.addEventListener("click", () => {
+        const { gx, gy } = selectedFunction.grad(state.current.x, state.current.y);
+        gxInput.value = formatNumber(gx, 6);
+        gyInput.value = formatNumber(gy, 6);
+        gradientCheckText.textContent = "정답 gradient 값을 채웠습니다.";
+      });
+
+      checkGradientButton.addEventListener("click", () => {
+        const { gx, gy } = selectedFunction.grad(state.current.x, state.current.y);
+        const inputGx = Number(gxInput.value);
+        const inputGy = Number(gyInput.value);
+        const error = Math.hypot(inputGx - gx, inputGy - gy);
+        if (!Number.isFinite(inputGx) || !Number.isFinite(inputGy)) {
+          gradientCheckText.textContent = "숫자 형태로 gradient 값을 입력해 주세요.";
+          return;
+        }
+        if (error < 1e-3) {
+          gradientCheckText.textContent = `좋습니다. 입력한 gradient가 맞습니다. 오차 = ${formatNumber(error, 6)}`;
+        } else {
+          gradientCheckText.textContent = `아직 차이가 있습니다. 정답은 (${formatNumber(gx, 4)}, ${formatNumber(gy, 4)})이고 오차 = ${formatNumber(error, 6)} 입니다.`;
+        }
+      });
+
+      useEnteredPointButton.addEventListener("click", () => {
+        stopPlayback();
+        setCurrentPoint({
+          x: Number(startXInput.value),
+          y: Number(startYInput.value),
+        });
+        gradientCheckText.textContent = "입력한 시작점을 현재 시작점으로 반영했습니다.";
+      });
+
+      contourCanvas.addEventListener("click", (event) => {
+        stopPlayback();
+        const rect = contourCanvas.getBoundingClientRect();
+        const x = ((event.clientX - rect.left) / rect.width) * contourCanvas.width;
+        const y = ((event.clientY - rect.top) / rect.height) * contourCanvas.height;
+        setCurrentPoint(canvasToWorld(x, y, contourCanvas));
+      });
+    }
+
+    populateFunctions();
+    bindEvents();
+    functionSelect.value = selectedFunction.id;
+    setCurrentPoint(state.current);
+    fillGradientButton.click();
+  </script>
+</body>
+</html>
